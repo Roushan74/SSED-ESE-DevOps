@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: taskflow-db-init
+data:
+  init.sql: |
+{{ .Files.Get "files/init.sql" | indent 4 }}
+---
+{{- $existing := lookup "v1" "Secret" .Release.Namespace "taskflow-env" }}
+{{- $password := randAlphaNum 24 }}
+{{- $jwt := randAlphaNum 48 }}
+{{- if $existing }}
+{{- $password = index $existing.data "POSTGRES_PASSWORD" | b64dec }}
+{{- $jwt = index $existing.data "JWT_SECRET" | b64dec }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: taskflow-env
+type: Opaque
+stringData:
+  POSTGRES_USER: "taskflow"
+  POSTGRES_DB: "taskflow"
+  POSTGRES_PASSWORD: {{ $password | quote }}
+  DATABASE_URL: {{ printf "postgres://taskflow:%s@postgres:5432/taskflow" $password | quote }}
+  REDIS_URL: "redis://redis:6379"
+  JWT_SECRET: {{ $jwt | quote }}
+  PORT: "3000"
